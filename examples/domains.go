@@ -1,0 +1,108 @@
+package examples
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/i10-tech/go"
+)
+
+func domainsExample() {
+	ctx := context.TODO()
+	apiKey := os.Getenv("I10_API_KEY")
+
+	client := i10.NewClient(apiKey)
+
+	// Create Domain params
+	params := &i10.CreateDomainRequest{
+		Name:             "drish.dev",
+		Region:           "us-east-1",
+		CustomReturnPath: "outbound",
+		Capabilities: &i10.DomainCapabilities{
+			Sending:   i10.DomainCapabilityStatusEnabled,
+			Receiving: i10.DomainCapabilityStatusEnabled,
+		},
+	}
+
+	domain, err := client.Domains.CreateWithContext(ctx, params)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("Created Domain entry id: " + domain.Id)
+	fmt.Println("Status: " + domain.Status)
+	if domain.Capabilities != nil {
+		fmt.Println("Sending: " + domain.Capabilities.Sending)
+		fmt.Println("Receiving: " + domain.Capabilities.Receiving)
+	}
+
+	for _, record := range domain.Records {
+		fmt.Printf("%v\n", record)
+	}
+
+	// Get
+	retrievedDomain, err := client.Domains.GetWithContext(ctx, domain.Id)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Printf("Retrieved domain: %v", retrievedDomain)
+	if retrievedDomain.Capabilities != nil {
+		fmt.Println("Sending: " + retrievedDomain.Capabilities.Sending)
+		fmt.Println("Receiving: " + retrievedDomain.Capabilities.Receiving)
+	}
+
+	updateDomainParams := &i10.UpdateDomainRequest{
+		OpenTracking:  true,
+		ClickTracking: true,
+		Tls:           i10.Enforced,
+	}
+
+	updated, err := client.Domains.UpdateWithContext(ctx, domain.Id, updateDomainParams)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Printf("%v\n", updated)
+
+	// List
+	domains, err := client.Domains.ListWithContext(ctx)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Printf("You have %d domains in your project\n", len(domains.Data))
+
+	// Get Domain Connect link
+	connectLink, err := client.Domains.GetConnectLinkWithContext(ctx, domain.Id)
+	if err != nil {
+		panic(err)
+	}
+	if connectLink.Supported {
+		fmt.Println("DNS provider: " + connectLink.DnsProvider)
+		for _, link := range connectLink.Links {
+			fmt.Println(link.Purpose + ": " + link.Url)
+		}
+	} else {
+		fmt.Println("Domain Connect is not supported for this domain's DNS provider")
+	}
+
+	// Verify
+	verified, err := client.Domains.VerifyWithContext(ctx, domain.Id)
+	if err != nil {
+		panic(err)
+	}
+	if verified {
+		println("verified domain id: " + domain.Id)
+	} else {
+		println("could not verify domain id: " + domain.Id)
+	}
+
+	// Remove
+	removed, err := client.Domains.RemoveWithContext(ctx, domain.Id)
+	if err != nil {
+		panic(err)
+	}
+	if removed {
+		println("removed domain id: " + domain.Id)
+	} else {
+		println("could not remove domain id: " + domain.Id)
+	}
+}
